@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using AtualizadorDrivers.ViewModels;
 
@@ -81,6 +82,31 @@ public sealed class DriverUpdate : ObservableObject
 
     /// <summary>Objeto COM IUpdate (somente Windows Update). Não é exibido na interface.</summary>
     public object? ComUpdate { get; set; }
+
+    /// <summary>
+    /// Descarta a referência RCW do IUpdate. Deve ser chamado quando a atualização sai da
+    /// lista (nova varredura), senão o objeto COM fica vivo até o coletor de lixo agir.
+    /// </summary>
+    public void ReleaseComUpdate()
+    {
+        var comUpdate = ComUpdate;
+        ComUpdate = null;
+
+        if (comUpdate is null || !Marshal.IsComObject(comUpdate))
+        {
+            return;
+        }
+
+        try
+        {
+            Marshal.FinalReleaseComObject(comUpdate);
+        }
+        catch (Exception ex)
+        {
+            Services.LogService.Instance.Warn(
+                "Falha ao liberar o objeto COM da atualização \"" + Title + "\": " + ex.Message);
+        }
+    }
 
     public bool IsSelected
     {

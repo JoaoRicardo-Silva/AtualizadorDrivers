@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AtualizadorDrivers.Models;
 
 namespace AtualizadorDrivers.Services;
@@ -35,41 +36,61 @@ public sealed class WindowsUpdateService
 
         try
         {
-            result = Search(session, query, useMicrosoftUpdate: true);
-            usedMicrosoftUpdate = true;
-            log.Info("Consulta de drivers feita no Microsoft Update.");
-        }
-        catch (Exception ex)
-        {
-            log.Warn("Microsoft Update indisponível (" + ex.Message + "). Usando o Windows Update padrão.");
-            result = Search(session, query, useMicrosoftUpdate: false);
-            log.Info("Consulta de drivers feita no Windows Update padrão.");
-        }
+            try
+            {
+                result = Search(session, query, useMicrosoftUpdate: true);
+                usedMicrosoftUpdate = true;
+                log.Info("Consulta de drivers feita no Microsoft Update.");
+            }
+            catch (Exception ex)
+            {
+                log.Warn("Microsoft Update indisponível (" + ex.Message + "). Usando o Windows Update padrão.");
+                result = Search(session, query, useMicrosoftUpdate: false);
+                log.Info("Consulta de drivers feita no Windows Update padrão.");
+            }
 
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var list = new List<DriverUpdate>();
-        dynamic updates = result.Updates;
-        var count = (int)updates.Count;
-
-        for (var i = 0; i < count; i++)
-        {
             cancellationToken.ThrowIfCancellationRequested();
 
-            dynamic update = updates.Item(i);
-            var item = MapUpdate(update);
-            if (item is not null)
+            var list = new List<DriverUpdate>();
+            dynamic updates = result.Updates;
+
+            try
             {
-                list.Add(item);
+                var count = (int)updates.Count;
+
+                for (var i = 0; i < count; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    dynamic update = updates.Item(i);
+                    var item = MapUpdate(update);
+                    if (item is not null)
+                    {
+                        list.Add(item);
+                    }
+                    else
+                    {
+                        ReleaseComObject((object)update);
+                    }
+                }
             }
+            finally
+            {
+                ReleaseComObject((object)updates);
+            }
+
+            log.Info($"Varredura concluída: {list.Count} driver(s) com atualização disponível " +
+                     $"(fonte: {(usedMicrosoftUpdate ? "Microsoft Update" : "Windows Update")}).");
+
+            return list.OrderBy(x => x.DriverClass, StringComparer.OrdinalIgnoreCase)
+                       .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
+                       .ToList();
         }
-
-        log.Info($"Varredura concluída: {list.Count} driver(s) com atualização disponível " +
-                 $"(fonte: {(usedMicrosoftUpdate ? "Microsoft Update" : "Windows Update")}).");
-
-        return list.OrderBy(x => x.DriverClass, StringComparer.OrdinalIgnoreCase)
-                   .ThenBy(x => x.Title, StringComparer.OrdinalIgnoreCase)
-                   .ToList();
+        finally
+        {
+            ReleaseComObject((object?)result);
+            ReleaseComObject((object)session);
+        }
     }
 
     /// <summary>
@@ -80,16 +101,24 @@ public sealed class WindowsUpdateService
     private static dynamic Search(dynamic session, string query, bool useMicrosoftUpdate)
     {
         dynamic searcher = session.CreateUpdateSearcher();
-        searcher.SearchScope = ScopeMachineOnly;
-        searcher.Online = true;
 
-        if (useMicrosoftUpdate)
+        try
         {
-            searcher.ServerSelection = SsOthers;
-            searcher.ServiceID = MicrosoftUpdateServiceId;
-        }
+            searcher.SearchScope = ScopeMachineOnly;
+            searcher.Online = true;
 
-        return searcher.Search(query);
+            if (useMicrosoftUpdate)
+            {
+                searcher.ServerSelection = SsOthers;
+                searcher.ServiceID = MicrosoftUpdateServiceId;
+            }
+
+            return searcher.Search(query);
+        }
+        finally
+        {
+            ReleaseComObject((object)searcher);
+        }
     }
 
     private static DriverUpdate? MapUpdate(dynamic update)
@@ -161,23 +190,37 @@ public sealed class WindowsUpdateService
             }
 
             dynamic session = CreateComObject("Microsoft.Update.Session");
-            dynamic collection = CreateComObject("Microsoft.Update.UpdateColl");
-            collection.Add(item.ComUpdate);
+            dynamic? collection = null;
+            dynamic? downloader = null;
+            dynamic? result = null;
 
-            dynamic downloader = session.CreateUpdateDownloader();
-            downloader.Updates = collection;
-
-            dynamic result = downloader.Download();
-            var code = (int)result.ResultCode;
-            var hresult = (int)result.HResult;
-
-            if (code is not (ResultSucceeded or ResultSucceededWithErrors))
+            try
             {
-                throw new InvalidOperationException(
-                    $"Falha no download (código {code}, HRESULT 0x{hresult:X8}).");
-            }
+                collection = CreateComObject("Microsoft.Update.UpdateColl");
+                collection.Add(item.ComUpdate);
 
-            cancellationToken.ThrowIfCancellationRequested();
+                downloader = session.CreateUpdateDownloader();
+                downloader.Updates = collection;
+
+                result = downloader.Download();
+                var code = (int)result.ResultCode;
+                var hresult = (int)result.HResult;
+
+                if (code is not (ResultSucceeded or ResultSucceededWithErrors))
+                {
+                    throw new InvalidOperationException(
+                        $"Falha no download (código {code}, HRESULT 0x{hresult:X8}).");
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                ReleaseComObject((object?)result);
+                ReleaseComObject((object?)downloader);
+                ReleaseComObject((object?)collection);
+                ReleaseComObject((object)session);
+            }
         }, cancellationToken);
 
     /// <summary>Instala um driver já baixado.</summary>
@@ -204,38 +247,60 @@ public sealed class WindowsUpdateService
             }
 
             dynamic session = CreateComObject("Microsoft.Update.Session");
-            dynamic collection = CreateComObject("Microsoft.Update.UpdateColl");
-            collection.Add(update);
+            dynamic? collection = null;
+            dynamic? installer = null;
+            dynamic? result = null;
 
-            dynamic installer = session.CreateUpdateInstaller();
-            installer.Updates = collection;
-            installer.ForceQuiet = true;
-            installer.IsForced = false;
-
-            dynamic result = installer.Install();
-            var code = (int)result.ResultCode;
-            var reboot = (bool)result.RebootRequired;
-
-            var hresult = 0;
             try
             {
-                hresult = (int)result.GetUpdateResult(0).HResult;
+                collection = CreateComObject("Microsoft.Update.UpdateColl");
+                collection.Add(update);
+
+                installer = session.CreateUpdateInstaller();
+                installer.Updates = collection;
+                installer.ForceQuiet = true;
+                installer.IsForced = false;
+
+                result = installer.Install();
+                var code = (int)result.ResultCode;
+                var reboot = (bool)result.RebootRequired;
+
+                var hresult = 0;
+                try
+                {
+                    dynamic updateResult = result.GetUpdateResult(0);
+                    try
+                    {
+                        hresult = (int)updateResult.HResult;
+                    }
+                    finally
+                    {
+                        ReleaseComObject((object)updateResult);
+                    }
+                }
+                catch
+                {
+                    // resultado por update nem sempre disponível
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (code is ResultSucceeded or ResultSucceededWithErrors)
+                {
+                    var message = reboot ? "Instalado — reinício necessário." : "Instalado com sucesso.";
+                    return new InstallOutcome(true, reboot, message);
+                }
+
+                return new InstallOutcome(false, reboot,
+                    $"Falha na instalação (código {code}, HRESULT 0x{hresult:X8}).");
             }
-            catch
+            finally
             {
-                // resultado por update nem sempre disponível
+                ReleaseComObject((object?)result);
+                ReleaseComObject((object?)installer);
+                ReleaseComObject((object?)collection);
+                ReleaseComObject((object)session);
             }
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (code is ResultSucceeded or ResultSucceededWithErrors)
-            {
-                var message = reboot ? "Instalado — reinício necessário." : "Instalado com sucesso.";
-                return new InstallOutcome(true, reboot, message);
-            }
-
-            return new InstallOutcome(false, reboot,
-                $"Falha na instalação (código {code}, HRESULT 0x{hresult:X8}).");
         }, cancellationToken);
 
     private static dynamic CreateComObject(string progId)
@@ -246,6 +311,27 @@ public sealed class WindowsUpdateService
                        "O serviço Windows Update pode estar desativado nesta máquina.");
         return Activator.CreateInstance(type)
                ?? throw new InvalidOperationException($"Não foi possível criar o componente {progId}.");
+    }
+
+    /// <summary>
+    /// Libera uma referência RCW do COM. O WUAPI não libera sozinho, e sem isso os objetos
+    /// ficam vivos até o GC passar (o que mantém o serviço Windows Update preso ao processo).
+    /// </summary>
+    private static void ReleaseComObject(object? comObject)
+    {
+        if (comObject is null || !Marshal.IsComObject(comObject))
+        {
+            return;
+        }
+
+        try
+        {
+            Marshal.FinalReleaseComObject(comObject);
+        }
+        catch (Exception ex)
+        {
+            LogService.Instance.Warn("Falha ao liberar um objeto COM do Windows Update: " + ex.Message);
+        }
     }
 
     private static string SafeString(Func<object?> getter)

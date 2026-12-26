@@ -282,6 +282,7 @@ public sealed class MainViewModel : ObservableObject
             foreach (var item in Updates)
             {
                 item.PropertyChanged -= OnUpdatePropertyChanged;
+                item.ReleaseComUpdate();
             }
 
             Updates.Clear();
