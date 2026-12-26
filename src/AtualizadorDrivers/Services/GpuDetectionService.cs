@@ -3,10 +3,7 @@ using System.Text.Json;
 namespace AtualizadorDrivers.Services;
 
 /// <summary>Placa de vídeo detectada no computador.</summary>
-public sealed record GpuInfo(string Name, string DriverVersion, string PnpDeviceId, DriverVendor Vendor)
-{
-    public override string ToString() => $"{Name} ({Vendor}) {DriverVersion}";
-}
+public sealed record GpuInfo(string Name, string DriverVersion, string PnpDeviceId, DriverVendor Vendor);
 
 public enum DriverVendor
 {

@@ -62,7 +62,26 @@ public static class ProcessRunner
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Sem isso o filho (powershell/pnputil) continuaria rodando órfão após o cancelamento.
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // processo já saiu
+            }
+
+            throw;
+        }
+
+        // Drena os streams assíncronos antes de ler ExitCode.
         process.WaitForExit();
 
         return new ProcessResult(process.ExitCode, stdout.ToString(), stderr.ToString());

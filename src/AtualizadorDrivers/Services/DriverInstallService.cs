@@ -14,6 +14,15 @@ public sealed class DriverInstallService
     private readonly Dictionary<string, string> _downloaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sync = new();
 
+    /// <summary>Descarta os caminhos baixados na sessão anterior antes de um novo lote.</summary>
+    public void ResetDownloads()
+    {
+        lock (_sync)
+        {
+            _downloaded.Clear();
+        }
+    }
+
     public DriverInstallService(WindowsUpdateService windowsUpdate, VendorInstallerService vendor)
     {
         _windowsUpdate = windowsUpdate;

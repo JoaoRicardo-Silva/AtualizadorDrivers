@@ -10,10 +10,7 @@ public enum WirelessKind
 }
 
 /// <summary>Adaptador Wi-Fi ou Bluetooth detectado no computador.</summary>
-public sealed record WirelessAdapterInfo(string Name, string DriverVersion, string DeviceId, WirelessKind Kind)
-{
-    public override string ToString() => $"{Name} ({Kind}) {DriverVersion}";
-}
+public sealed record WirelessAdapterInfo(string Name, string DriverVersion, string DeviceId, WirelessKind Kind);
 
 /// <summary>
 /// Detecta adaptadores Wi-Fi e Bluetooth via WMI (Win32_PnPSignedDriver) e mantém

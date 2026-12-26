@@ -59,7 +59,7 @@ public sealed class RestorePointService
         var (hadFrequency, originalFrequency) = ReadFrequency();
         try
         {
-            if (hadFrequency || originalFrequency != 0)
+            if (hadFrequency)
             {
                 WriteFrequency(0);
             }
@@ -97,7 +97,6 @@ public sealed class RestorePointService
             {
                 1058 => "O Serviço de Configuração de Sistema (VSS/SR) está desativado.",
                 5 => "Acesso negado ao criar o ponto de restauração.",
-                unchecked((int)0x8007045A) => "Falha no serviço de restauração.",
                 _ => $"Falha ao criar o ponto de restauração (código {error})."
             };
             return new RestorePointResult(false, message, 0);

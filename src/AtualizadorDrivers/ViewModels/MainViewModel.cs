@@ -131,13 +131,10 @@ public sealed class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _isBusy, value))
             {
-                OnPropertyChanged(nameof(IsIdle));
                 RaiseCommandStates();
             }
         }
     }
-
-    public bool IsIdle => !IsBusy;
 
     public bool IsUpdatesEmpty => Updates.Count == 0;
 
@@ -275,9 +272,12 @@ public sealed class MainViewModel : ObservableObject
             : "Consultando o Windows Update por drivers...";
         _log.Info($"Iniciando varredura de drivers (fabricantes: {(IncludeVendorProviders ? "sim" : "não")}).");
 
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+
         try
         {
-            var aggregated = await _providers.SearchAsync(IncludeVendorProviders).ConfigureAwait(true);
+            var aggregated = await _providers.SearchAsync(IncludeVendorProviders, token).ConfigureAwait(true);
 
             foreach (var item in Updates)
             {
@@ -321,6 +321,8 @@ public sealed class MainViewModel : ObservableObject
         }
         finally
         {
+            _cts?.Dispose();
+            _cts = null;
             IsBusy = false;
             RaiseCommandStates();
         }
@@ -344,6 +346,7 @@ public sealed class MainViewModel : ObservableObject
         IsBusy = true;
         RebootRequired = false;
         ProgressValue = 0;
+        _install.ResetDownloads();
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
@@ -443,6 +446,8 @@ public sealed class MainViewModel : ObservableObject
                 }
                 catch (OperationCanceledException)
                 {
+                    item.State = UpdateState.Pending;
+                    item.StatusText = "Cancelado";
                     throw;
                 }
                 catch (Exception ex)
@@ -485,6 +490,8 @@ public sealed class MainViewModel : ObservableObject
                 }
                 catch (OperationCanceledException)
                 {
+                    item.State = UpdateState.Pending;
+                    item.StatusText = "Cancelado";
                     throw;
                 }
                 catch (Exception ex)
@@ -518,7 +525,7 @@ public sealed class MainViewModel : ObservableObject
                     _log.Info($"Reiniciando o computador automaticamente em {RebootDelaySeconds} segundos " +
                               "(opção \"Reiniciar automaticamente\" marcada). Para cancelar: shutdown /a");
                     StatusText = $"Reiniciando o computador em {RebootDelaySeconds} segundos...";
-                    Process.Start(new ProcessStartInfo("shutdown",
+                    using var rebootProcess = Process.Start(new ProcessStartInfo("shutdown",
                         $"/r /t {RebootDelaySeconds} /c \"Reinício automático solicitado pelo Atualizador de Drivers\"")
                     {
                         UseShellExecute = false,
@@ -533,7 +540,7 @@ public sealed class MainViewModel : ObservableObject
                     if (answer == MessageBoxResult.Yes)
                     {
                         _log.Info("Reiniciando o computador a pedido do usuário.");
-                        Process.Start(new ProcessStartInfo("shutdown", "/r /t 15 /c \"Reinício solicitado pelo Atualizador de Drivers\"")
+                        using var rebootProcess = Process.Start(new ProcessStartInfo("shutdown", "/r /t 15 /c \"Reinício solicitado pelo Atualizador de Drivers\"")
                         {
                             UseShellExecute = false,
                             CreateNoWindow = true
@@ -568,7 +575,7 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void Cancel()
+    public void Cancel()
     {
         _cts?.Cancel();
         StatusText = "Cancelando... (a etapa atual será concluída antes de parar)";
@@ -703,7 +710,8 @@ public sealed class MainViewModel : ObservableObject
             _logBuffer.AppendLine(line);
             if (_logBuffer.Length > 200_000)
             {
-                _logBuffer.Remove(0, 100_000);
+                var cut = _logBuffer.ToString().IndexOf('\n', 100_000);
+                _logBuffer.Remove(0, cut >= 0 ? cut + 1 : 100_000);
             }
 
             var text = _logBuffer.ToString();
@@ -726,7 +734,9 @@ public sealed class MainViewModel : ObservableObject
             var folder = Path.GetDirectoryName(_log.LogFilePath);
             if (!string.IsNullOrEmpty(folder))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+                var startInfo = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
+                startInfo.ArgumentList.Add(folder);
+                using var explorer = Process.Start(startInfo);
             }
         }
         catch (Exception ex)

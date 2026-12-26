@@ -40,6 +40,8 @@ public partial class MainWindow : Window
                 e.Cancel = true;
                 return;
             }
+
+            _viewModel.Cancel();
         }
 
         base.OnClosing(e);

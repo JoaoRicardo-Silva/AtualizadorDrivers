@@ -11,9 +11,6 @@ public sealed record ProviderSearchResult(
 {
     public static ProviderSearchResult Unavailable(DriverSource source, string warning)
         => new(source, Array.Empty<DriverUpdate>(), warning, Available: false);
-
-    public static ProviderSearchResult Empty(DriverSource source, string? warning = null)
-        => new(source, Array.Empty<DriverUpdate>(), warning, Available: true);
 }
 
 /// <summary>

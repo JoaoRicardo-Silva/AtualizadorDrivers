@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using AtualizadorDrivers.Services;
 
 namespace AtualizadorDrivers.ViewModels;
 
@@ -54,7 +55,11 @@ public sealed class AsyncRelayCommand : ICommand
         RaiseCanExecuteChanged();
         try
         {
-            await _execute().ConfigureAwait(true);
+            await _execute();
+        }
+        catch (Exception ex)
+        {
+            LogService.Instance.Error("Comando da interface falhou", ex);
         }
         finally
         {

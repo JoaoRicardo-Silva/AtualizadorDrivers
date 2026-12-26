@@ -83,7 +83,12 @@ public sealed class VendorInstallerService
         var destination = Path.Combine(DownloadRoot, fileName);
 
         LogService.Instance.Info($"Baixando instalador oficial: {item.DownloadUrl}");
-        var bytes = await Http.DownloadFileAsync(item.DownloadUrl, destination, progress, cancellationToken)
+        var bytes = await Http.DownloadFileAsync(
+                item.DownloadUrl,
+                destination,
+                progress,
+                cancellationToken,
+                next => IsAllowedUrl(next, out _))
             .ConfigureAwait(false);
 
         LogService.Instance.Info($"Download concluído: {destination} ({bytes / 1024d / 1024d:0.#} MB)");
@@ -91,7 +96,7 @@ public sealed class VendorInstallerService
     }
 
     /// <summary>Verifica a assinatura Authenticode do arquivo baixado.</summary>
-    public async Task<(bool Valid, string Detail)> VerifySignatureAsync(
+    public async Task<(bool Valid, string Detail, string Subject)> VerifySignatureAsync(
         string filePath,
         CancellationToken cancellationToken = default)
     {
@@ -107,13 +112,13 @@ public sealed class VendorInstallerService
         var result = await ProcessRunner.RunPowerShellAsync(script, cancellationToken).ConfigureAwait(false);
         if (!result.Success)
         {
-            return (false, "Não foi possível verificar a assinatura: " + result.Combined.Trim());
+            return (false, "Não foi possível verificar a assinatura: " + result.Combined.Trim(), string.Empty);
         }
 
         var json = result.StdOut.Trim();
         if (string.IsNullOrWhiteSpace(json))
         {
-            return (false, "Verificação de assinatura sem resposta.");
+            return (false, "Verificação de assinatura sem resposta.", string.Empty);
         }
 
         try
@@ -128,13 +133,22 @@ public sealed class VendorInstallerService
                 ? $"Assinatura válida ({Shorten(subject)})."
                 : $"Assinatura não válida (status {status}).";
 
-            return (valid, detail);
+            return (valid, detail, subject);
         }
         catch (Exception ex)
         {
-            return (false, "Assinatura ilegível: " + ex.Message);
+            return (false, "Assinatura ilegível: " + ex.Message, string.Empty);
         }
     }
+
+    /// <summary>Emissor esperado do instalador, conforme a fonte da atualização.</summary>
+    public static string ExpectedPublisher(DriverSource source) => source switch
+    {
+        DriverSource.Nvidia => "NVIDIA",
+        DriverSource.Amd => "Advanced Micro Devices",
+        DriverSource.Intel or DriverSource.IntelWireless => "Intel",
+        _ => string.Empty
+    };
 
     /// <summary>Executa o instalador silencioso e interpreta o código de saída.</summary>
     public async Task<InstallOutcome> InstallAsync(
@@ -147,12 +161,22 @@ public sealed class VendorInstallerService
             return new InstallOutcome(false, false, "Instalador não encontrado no disco.");
         }
 
-        var (valid, detail) = await VerifySignatureAsync(installerPath, cancellationToken).ConfigureAwait(false);
+        var (valid, detail, subject) = await VerifySignatureAsync(installerPath, cancellationToken).ConfigureAwait(false);
         if (!valid)
         {
             LogService.Instance.Warn($"Instalador recusado: {detail} ({installerPath})");
             return new InstallOutcome(false, false,
                 "Instalador recusado por falta de assinatura digital válida. " + detail);
+        }
+
+        var expected = ExpectedPublisher(item.Source);
+        if (!string.IsNullOrEmpty(expected) &&
+            !subject.Contains(expected, StringComparison.OrdinalIgnoreCase))
+        {
+            LogService.Instance.Warn(
+                $"Instalador recusado: assinado por \"{Shorten(subject)}\", esperado {expected} ({installerPath})");
+            return new InstallOutcome(false, false,
+                $"Instalador recusado: assinado por \"{Shorten(subject)}\", mas a atualização é de {expected}.");
         }
 
         LogService.Instance.Info($"Assinatura do instalador: {detail}");

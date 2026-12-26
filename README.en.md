@@ -95,20 +95,25 @@ You can also open `AtualizadorDrivers.sln` in Visual Studio 2022 and run it with
 
 - **Restore point**: created through `SRSetRestorePointW` (`srclient.dll`) with the
   `DEVICE_DRIVER_INSTALL` type. The app enables System Protection on the Windows drive when it is
-  off and temporarily clears the one-point-per-24-hours limit
+  off and temporarily clears the one-restore-point-per-24-hours limit
   (`SystemRestorePointCreationFrequency`), restoring the original value at the end.
   If the restore point fails, the app **asks** before continuing.
 - **Driver backup**: `pnputil /export-driver *` into
   `%ProgramData%\AtualizadorDrivers\Backups\drivers-YYYYMMDD-HHMMSS`.
 - **Signed drivers**: Windows Update packages have already gone through Microsoft validation.
-  Vendor installers pass **two gates** before running: the URL host must be on the allowlist
-  (`download.nvidia.com`, `downloadmirror.intel.com`, `drivers.amd.com`, `www.amd.com`) and the
-  `.exe` **Authenticode** signature must be valid.
+  Vendor installers pass **three gates** before running: the URL host must be on the allowlist
+  (`download.nvidia.com`, `downloadmirror.intel.com`, `drivers.amd.com`, `www.amd.com`), every
+  HTTP redirect is revalidated against that same allowlist, and the `.exe` **Authenticode**
+  signature must be valid **and** issued to the expected publisher (NVIDIA, Advanced Micro
+  Devices or Intel) for that update's source.
+- **Download integrity**: the installer is written to a `.part` file and only moved into place
+  once the byte count matches `Content-Length`, so a cancelled or failed download never leaves a
+  truncated `.exe` behind.
 - **Automatic restart**: only runs when at least one installed driver reported that a reboot is
   required, and only if the checkbox is checked. It uses `shutdown /r /t 60`, so the user can
   still cancel it with `shutdown /a` during the countdown.
-- **One driver at a time**: download and installation are sequential, so one failure does not
-  bring down the batch.
+- **One driver at a time**: download and installation are sequential, so a single failure does
+  not abort the batch.
 - **Log**: `%ProgramData%\AtualizadorDrivers\logs\atualizador-YYYYMMDD.log`.
 
 To roll back a problematic driver: *Device Manager → device properties → Driver → Roll Back

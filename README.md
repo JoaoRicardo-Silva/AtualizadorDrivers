@@ -101,9 +101,14 @@ Também é possível abrir `AtualizadorDrivers.sln` no Visual Studio 2022 e roda
 - **Backup de drivers**: `pnputil /export-driver *` para
   `%ProgramData%\AtualizadorDrivers\Backups\drivers-AAAAMMDD-HHMMSS`.
 - **Drivers assinados**: pacotes do Windows Update já passaram pela validação da Microsoft.
-  Instaladores de fabricante passam por **duas travas** antes de executar: o host da URL precisa
+  Instaladores de fabricante passam por **três travas** antes de executar: o host da URL precisa
   estar na allowlist (`download.nvidia.com`, `downloadmirror.intel.com`, `drivers.amd.com`,
-  `www.amd.com`) e a assinatura **Authenticode** do `.exe` precisa ser válida.
+  `www.amd.com`), cada redirecionamento HTTP é revalidado contra essa mesma allowlist, e a
+  assinatura **Authenticode** do `.exe` precisa ser válida **e** emitida para o fabricante
+  esperado (NVIDIA, Advanced Micro Devices ou Intel) conforme a fonte da atualização.
+- **Integridade do download**: o instalador é gravado em um arquivo `.part` e só é movido para o
+  destino quando a contagem de bytes confere com o `Content-Length`, então um download cancelado
+  ou falho nunca deixa um `.exe` truncado.
 - **Um driver por vez**: download e instalação são sequenciais, então uma falha não derruba o lote.
 - **Reinício automático**: só acontece quando algum driver instalado informou que exige reinício e
   o checkbox está marcado. Usa `shutdown /r /t 60`, então o usuário ainda pode cancelar com

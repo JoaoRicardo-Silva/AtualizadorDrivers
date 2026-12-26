@@ -72,7 +72,7 @@ public sealed class IntelProvider : IDriverProvider
 
                 updates.Add(new DriverUpdate
                 {
-                    Id = $"intel:gfx:{packageVersion}",
+                    Id = $"intel:gfx:{packageVersion}:{gpu.PnpDeviceId}",
                     Title = $"{gpu.Name} — Intel Graphics Driver {packageVersion}",
                     Description = "Driver oficial de gráficos Intel (Arc / Iris Xe) publicado no Centro de Download da Intel.",
                     DriverClass = "Display",

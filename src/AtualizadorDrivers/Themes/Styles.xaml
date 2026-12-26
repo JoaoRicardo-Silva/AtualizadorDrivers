@@ -11,9 +11,6 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#2F81F7" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#4A93FF" />
     <SolidColorBrush x:Key="AccentPressBrush" Color="#1F6BE0" />
-    <SolidColorBrush x:Key="SuccessBrush" Color="#2ECC71" />
-    <SolidColorBrush x:Key="WarningBrush" Color="#F5A623" />
-    <SolidColorBrush x:Key="DangerBrush" Color="#EF5350" />
 
     <!-- ============ Textos ============ -->
     <Style x:Key="TitleText" TargetType="TextBlock">

@@ -8,8 +8,6 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
-        base.OnStartup(e);
-
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
@@ -18,6 +16,8 @@ public partial class App : Application
                 LogService.Instance.Error("Falha não tratada", ex);
             }
         };
+
+        base.OnStartup(e);
 
         LogService.Instance.Info($"Atualizador de Drivers iniciado. Windows: {Environment.OSVersion.VersionString} | " +
                                  $"64 bits: {Environment.Is64BitOperatingSystem} | Admin: {ElevationHelper.IsAdministrator()}");

@@ -14,10 +14,9 @@ namespace AtualizadorDrivers.Services.Providers;
 public sealed class AmdProvider : IDriverProvider
 {
     private const string DriversPageUrl = "https://www.amd.com/en/support/download/drivers.html";
-    private const string ManualPageUrl = "https://www.amd.com/en/support/download/drivers.html";
 
     private static readonly Regex InstallerRegex = new(
-        @"https?://(?:drivers|www)\.amd\.com/[^""'\s<>]+\.exe",
+        @"https://(?:drivers|www)\.amd\.com/[^""'\s<>]+\.exe",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex VersionRegex = new(
@@ -75,7 +74,7 @@ public sealed class AmdProvider : IDriverProvider
 
                 updates.Add(new DriverUpdate
                 {
-                    Id = $"amd:adrenalin:{package.Value.Version}",
+                    Id = $"amd:adrenalin:{package.Value.Version}:{gpu.PnpDeviceId}",
                     Title = $"{gpu.Name} — AMD Software: Adrenalin Edition {package.Value.Version}",
                     Description = "Driver oficial AMD (Adrenalin Edition) obtido na página de downloads da AMD.",
                     DriverClass = "Display",
@@ -146,7 +145,7 @@ public sealed class AmdProvider : IDriverProvider
         MaxDownloadSize = 0,
         Version = string.Empty,
         InstalledVersion = gpu.DriverVersion,
-        DownloadUrl = ManualPageUrl,
+                    DownloadUrl = DriversPageUrl,
         InstallerArguments = string.Empty,
         RebootBehavior = 2,
         Source = DriverSource.Amd,

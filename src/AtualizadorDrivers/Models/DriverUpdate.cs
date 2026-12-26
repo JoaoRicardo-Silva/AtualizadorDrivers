@@ -97,14 +97,7 @@ public sealed class DriverUpdate : ObservableObject
     public UpdateState State
     {
         get => _state;
-        set
-        {
-            if (SetProperty(ref _state, value))
-            {
-                OnPropertyChanged(nameof(IsFinished));
-                OnPropertyChanged(nameof(IsFailed));
-            }
-        }
+        set => SetProperty(ref _state, value);
     }
 
     public string StatusText
@@ -124,10 +117,6 @@ public sealed class DriverUpdate : ObservableObject
         get => _errorMessage;
         set => SetProperty(ref _errorMessage, value);
     }
-
-    public bool IsFinished => State is UpdateState.Installed or UpdateState.Failed or UpdateState.Skipped or UpdateState.RebootPending;
-
-    public bool IsFailed => State == UpdateState.Failed;
 
     /// <summary>Só pode ser instalado automaticamente quando há pacote executável.</summary>
     public bool IsManualOnly => PackageKind == DriverPackageKind.LinkOnly;

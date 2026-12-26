@@ -21,8 +21,6 @@ public sealed class ProviderRegistry
         _providers = providers;
     }
 
-    public IReadOnlyList<IDriverProvider> Providers => _providers;
-
     public async Task<AggregatedSearchResult> SearchAsync(
         bool includeVendors,
         CancellationToken cancellationToken = default)
