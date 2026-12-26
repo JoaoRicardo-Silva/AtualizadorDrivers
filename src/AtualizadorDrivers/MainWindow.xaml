@@ -112,7 +112,26 @@
                 <Border Background="{StaticResource PanelBrush}" CornerRadius="10" Margin="8,10,8,0"
                         BorderBrush="{StaticResource BorderBrush2}" BorderThickness="1">
                     <Grid>
-                        <DataGrid Style="{StaticResource ModernGrid}" ItemsSource="{Binding Updates}"
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="12,12,12,8">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ModernCheckBox}"
+                                      Content="Incluir fabricantes (NVIDIA / AMD / Intel)"
+                                      IsChecked="{Binding IncludeVendorProviders}"
+                                      VerticalAlignment="Center" Margin="12,0,0,0" />
+                            <TextBlock DockPanel.Dock="Left" Text="Fonte:" VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,8,0" />
+                            <ComboBox DockPanel.Dock="Left" Width="200" Style="{StaticResource ModernComboBox}"
+                                      ItemsSource="{Binding SourceOptions}"
+                                      SelectedItem="{Binding SourceFilter, Mode=TwoWay}" />
+                            <Border />
+                        </DockPanel>
+
+                        <DataGrid Grid.Row="1" Style="{StaticResource ModernGrid}"
+                                  ItemsSource="{Binding UpdatesView}"
                                   IsReadOnly="False" Margin="1" AlternationCount="2">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Width="46" IsReadOnly="True">
@@ -128,17 +147,21 @@
 
                                 <DataGridTextColumn Header="DRIVER" Binding="{Binding Title}" Width="*"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="CLASSE" Binding="{Binding ClassText}" Width="120"
+                                <DataGridTextColumn Header="FONTE" Binding="{Binding SourceText}" Width="115"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="FABRICANTE" Binding="{Binding ManufacturerText}" Width="150"
+                                <DataGridTextColumn Header="CLASSE" Binding="{Binding ClassText}" Width="110"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="VERSÃO" Binding="{Binding VersionText}" Width="105"
+                                <DataGridTextColumn Header="FABRICANTE" Binding="{Binding ManufacturerText}" Width="140"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="DATA" Binding="{Binding DriverDateText}" Width="95"
+                                <DataGridTextColumn Header="VERSÃO" Binding="{Binding VersionText}" Width="100"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="TAMANHO" Binding="{Binding SizeText}" Width="90"
+                                <DataGridTextColumn Header="INSTALADO" Binding="{Binding InstalledVersionText}" Width="105"
                                                     IsReadOnly="True" />
-                                <DataGridTextColumn Header="REINÍCIO" Binding="{Binding RebootText}" Width="130"
+                                <DataGridTextColumn Header="DATA" Binding="{Binding DriverDateText}" Width="90"
+                                                    IsReadOnly="True" />
+                                <DataGridTextColumn Header="TAMANHO" Binding="{Binding SizeText}" Width="85"
+                                                    IsReadOnly="True" />
+                                <DataGridTextColumn Header="REINÍCIO" Binding="{Binding RebootText}" Width="120"
                                                     IsReadOnly="True" />
                                 <DataGridTemplateColumn Header="STATUS" Width="200" IsReadOnly="True">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -153,7 +176,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
 
-                        <TextBlock Text="Nenhuma atualização listada. Clique em &quot;Verificar atualizações&quot;."
+                        <TextBlock Grid.Row="1" Text="Nenhuma atualização listada. Clique em &quot;Verificar atualizações&quot;."
                                    Foreground="{StaticResource MutedBrush}" FontSize="13"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Visibility="{Binding IsUpdatesEmpty, Converter={StaticResource BoolToVis}}" />

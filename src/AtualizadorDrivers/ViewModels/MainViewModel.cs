@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Data;
 using AtualizadorDrivers.Models;
 using AtualizadorDrivers.Services;
+using AtualizadorDrivers.Services.Providers;
 
 namespace AtualizadorDrivers.ViewModels;
 
@@ -16,6 +17,9 @@ public sealed class MainViewModel : ObservableObject
     private readonly RestorePointService _restorePoint = new();
     private readonly DriverBackupService _backup = new();
     private readonly DriverInventoryService _inventory = new();
+    private readonly GpuDetectionService _gpuDetection = new();
+    private readonly DriverInstallService _install;
+    private readonly ProviderRegistry _providers;
     private readonly LogService _log = LogService.Instance;
     private readonly StringBuilder _logBuffer = new();
     private readonly object _logSync = new();
@@ -26,11 +30,15 @@ public sealed class MainViewModel : ObservableObject
     private double _progressValue;
     private bool _createRestorePoint = true;
     private bool _backupDrivers = true;
+    private bool _includeVendorProviders = true;
     private string _driverFilter = string.Empty;
+    private string _sourceFilter = AllSources;
     private string _logText = string.Empty;
     private bool _rebootRequired;
     private int _selectedCount;
     private string _inventorySummary = "Ainda não carregado.";
+
+    public const string AllSources = "Todas as fontes";
 
     public MainViewModel()
     {
@@ -39,6 +47,25 @@ public sealed class MainViewModel : ObservableObject
 
         InstalledView = CollectionViewSource.GetDefaultView(InstalledDrivers);
         InstalledView.Filter = FilterInstalledDriver;
+
+        UpdatesView = new ListCollectionView(Updates);
+        UpdatesView.Filter = FilterUpdate;
+
+        _install = new DriverInstallService(_windowsUpdate, new VendorInstallerService());
+        _providers = new ProviderRegistry(
+            new WindowsUpdateProvider(_windowsUpdate),
+            new NvidiaProvider(_gpuDetection),
+            new AmdProvider(_gpuDetection),
+            new IntelProvider(_gpuDetection));
+
+        SourceOptions = new[]
+        {
+            AllSources,
+            "Windows Update",
+            "NVIDIA",
+            "AMD",
+            "Intel"
+        };
 
         Updates.CollectionChanged += (_, _) =>
         {
@@ -65,6 +92,10 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<InstalledDriver> InstalledDrivers { get; }
 
     public ICollectionView InstalledView { get; }
+
+    public ICollectionView UpdatesView { get; }
+
+    public IReadOnlyList<string> SourceOptions { get; }
 
     public AsyncRelayCommand ScanCommand { get; }
 
@@ -127,6 +158,26 @@ public sealed class MainViewModel : ObservableObject
         set => SetProperty(ref _backupDrivers, value);
     }
 
+    /// <summary>Consulta também os sites oficiais de NVIDIA, AMD e Intel.</summary>
+    public bool IncludeVendorProviders
+    {
+        get => _includeVendorProviders;
+        set => SetProperty(ref _includeVendorProviders, value);
+    }
+
+    public string SourceFilter
+    {
+        get => _sourceFilter;
+        set
+        {
+            if (SetProperty(ref _sourceFilter, value))
+            {
+                UpdatesView.Refresh();
+                OnPropertyChanged(nameof(UpdatesSummary));
+            }
+        }
+    }
+
     public bool RebootRequired
     {
         get => _rebootRequired;
@@ -165,9 +216,24 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    public string UpdatesSummary => Updates.Count == 0
-        ? "Nenhuma atualização listada"
-        : $"{Updates.Count} atualização(ões) · {SelectedCount} selecionada(s)";
+    public string UpdatesSummary
+    {
+        get
+        {
+            if (Updates.Count == 0)
+            {
+                return "Nenhuma atualização listada";
+            }
+
+            var bySource = Updates
+                .GroupBy(u => u.SourceText)
+                .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(g => $"{g.Key}: {g.Count()}");
+
+            return $"{Updates.Count} atualização(ões) · {SelectedCount} selecionada(s) · " +
+                   string.Join(" · ", bySource);
+        }
+    }
 
     public string InventorySummary
     {
@@ -187,12 +253,14 @@ public sealed class MainViewModel : ObservableObject
         IsBusy = true;
         RebootRequired = false;
         ProgressValue = 0;
-        StatusText = "Consultando o Windows Update por drivers...";
-        _log.Info("Iniciando varredura de drivers.");
+        StatusText = IncludeVendorProviders
+            ? "Consultando Windows Update, NVIDIA, AMD e Intel..."
+            : "Consultando o Windows Update por drivers...";
+        _log.Info($"Iniciando varredura de drivers (fabricantes: {(IncludeVendorProviders ? "sim" : "não")}).");
 
         try
         {
-            var found = await _windowsUpdate.SearchDriverUpdatesAsync().ConfigureAwait(true);
+            var aggregated = await _providers.SearchAsync(IncludeVendorProviders).ConfigureAwait(true);
 
             foreach (var item in Updates)
             {
@@ -200,18 +268,25 @@ public sealed class MainViewModel : ObservableObject
             }
 
             Updates.Clear();
-            foreach (var item in found)
+            foreach (var item in aggregated.Updates)
             {
                 item.PropertyChanged += OnUpdatePropertyChanged;
                 Updates.Add(item);
             }
 
+            UpdatesView.Refresh();
             RecalculateSelection();
             ProgressValue = 100;
 
-            StatusText = found.Count == 0
-                ? "Nenhuma atualização de driver disponível. Seu sistema está em dia."
-                : $"{found.Count} atualização(ões) de driver encontrada(s).";
+            foreach (var warning in aggregated.Warnings)
+            {
+                _log.Warn(warning);
+            }
+
+            StatusText = aggregated.Updates.Count == 0
+                ? "Nenhuma atualização de driver disponível nas fontes consultadas."
+                : $"{aggregated.Updates.Count} atualização(ões) encontrada(s) em " +
+                  $"{aggregated.QueriedSources.Count} fonte(s).";
         }
         catch (OperationCanceledException)
         {
@@ -220,10 +295,10 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = "Falha ao consultar o Windows Update.";
+            StatusText = "Falha ao consultar as fontes de drivers.";
             _log.Error("Falha na varredura de drivers", ex);
             MessageBox.Show(
-                "Não foi possível consultar o Windows Update.\n\n" + ex.Message +
+                "Não foi possível concluir a varredura de drivers.\n\n" + ex.Message +
                 "\n\nVerifique se o serviço \"Windows Update\" está em execução e se há internet.",
                 "Atualizador de Drivers", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -317,10 +392,23 @@ public sealed class MainViewModel : ObservableObject
             var total = targets.Count;
             var done = 0;
             var failures = 0;
+            var skipped = 0;
 
             foreach (var item in targets)
             {
                 token.ThrowIfCancellationRequested();
+
+                if (item.IsManualOnly)
+                {
+                    item.State = UpdateState.Skipped;
+                    item.StatusText = "Requer download manual";
+                    item.Progress = 100;
+                    skipped++;
+                    _log.Warn($"Sem download automático para \"{item.Title}\". Link oficial: {item.DownloadUrl}");
+                    done++;
+                    ProgressValue = 10 + (90d * done / total);
+                    continue;
+                }
 
                 item.State = UpdateState.Downloading;
                 item.StatusText = "Baixando...";
@@ -330,7 +418,8 @@ public sealed class MainViewModel : ObservableObject
 
                 try
                 {
-                    await _windowsUpdate.DownloadAsync(item, token).ConfigureAwait(true);
+                    var downloadProgress = new Progress<double>(p => item.Progress = p * 0.5);
+                    await _install.DownloadAsync(item, downloadProgress, token).ConfigureAwait(true);
                     item.State = UpdateState.Downloaded;
                     item.StatusText = "Baixado";
                     item.Progress = 50;
@@ -359,7 +448,7 @@ public sealed class MainViewModel : ObservableObject
 
                 try
                 {
-                    var outcome = await _windowsUpdate.InstallAsync(item, token).ConfigureAwait(true);
+                    var outcome = await _install.InstallAsync(item, token).ConfigureAwait(true);
                     if (outcome.Success)
                     {
                         item.State = outcome.RebootRequired ? UpdateState.RebootPending : UpdateState.Installed;
@@ -395,10 +484,12 @@ public sealed class MainViewModel : ObservableObject
             }
 
             ProgressValue = 100;
-            var ok = total - failures;
+            var ok = total - failures - skipped;
             StatusText = failures == 0
-                ? $"Concluído: {ok} driver(s) atualizado(s)." + (RebootRequired ? " Reinicie o computador." : string.Empty)
-                : $"Concluído com falhas: {ok} sucesso(s), {failures} falha(s).";
+                ? $"Concluído: {ok} driver(s) atualizado(s)." +
+                  (skipped > 0 ? $" {skipped} exigem download manual." : string.Empty) +
+                  (RebootRequired ? " Reinicie o computador." : string.Empty)
+                : $"Concluído com falhas: {ok} sucesso(s), {failures} falha(s), {skipped} manual(is).";
             _log.Info(StatusText);
 
             if (RebootRequired)
@@ -511,6 +602,21 @@ public sealed class MainViewModel : ObservableObject
     }
 
     // ---------------------------------------------------------------- utilidades
+
+    private bool FilterUpdate(object item)
+    {
+        if (item is not DriverUpdate update)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(SourceFilter) || SourceFilter == AllSources)
+        {
+            return true;
+        }
+
+        return string.Equals(update.SourceText, SourceFilter, StringComparison.OrdinalIgnoreCase);
+    }
 
     private bool FilterInstalledDriver(object item)
     {

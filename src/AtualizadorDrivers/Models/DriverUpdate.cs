@@ -17,8 +17,9 @@ public enum UpdateState
 }
 
 /// <summary>
-/// Uma atualização de driver encontrada pelo Windows Update.
-/// Guarda também o objeto COM original (IUpdate) para download/instalação.
+/// Uma atualização de driver encontrada por um provedor (Windows Update ou fabricante).
+/// Guarda o objeto COM IUpdate quando a origem é o Windows Update, ou a URL do
+/// instalador oficial quando a origem é um fabricante.
 /// </summary>
 public sealed class DriverUpdate : ObservableObject
 {
@@ -31,7 +32,7 @@ public sealed class DriverUpdate : ObservableObject
     private double _progress;
     private string? _errorMessage;
 
-    /// <summary>Identificador do update no Windows Update (UpdateID).</summary>
+    /// <summary>Identificador do update no Windows Update (UpdateID) ou chave do provedor.</summary>
     public string Id { get; init; } = string.Empty;
 
     public string Title { get; init; } = string.Empty;
@@ -60,7 +61,25 @@ public sealed class DriverUpdate : ObservableObject
     /// <summary>0 = nunca reinicia, 1 = sempre exige reinício, 2 = pode pedir reinício.</summary>
     public int RebootBehavior { get; init; }
 
-    /// <summary>Objeto COM IUpdate. Não é exibido na interface.</summary>
+    /// <summary>Provedor que encontrou esta atualização.</summary>
+    public DriverSource Source { get; init; } = DriverSource.WindowsUpdate;
+
+    /// <summary>Forma de obtenção/instalação do pacote.</summary>
+    public DriverPackageKind PackageKind { get; init; } = DriverPackageKind.WindowsUpdate;
+
+    /// <summary>Versão do pacote informada pelo provedor (vazio = extrair do título).</summary>
+    public string Version { get; init; } = string.Empty;
+
+    /// <summary>Versão do driver instalado hoje, para comparação.</summary>
+    public string InstalledVersion { get; init; } = string.Empty;
+
+    /// <summary>URL do instalador oficial (apenas provedores de fabricante).</summary>
+    public string DownloadUrl { get; init; } = string.Empty;
+
+    /// <summary>Argumentos de instalação silenciosa do instalador do fabricante.</summary>
+    public string InstallerArguments { get; init; } = string.Empty;
+
+    /// <summary>Objeto COM IUpdate (somente Windows Update). Não é exibido na interface.</summary>
     public object? ComUpdate { get; set; }
 
     public bool IsSelected
@@ -110,15 +129,25 @@ public sealed class DriverUpdate : ObservableObject
 
     public bool IsFailed => State == UpdateState.Failed;
 
-    /// <summary>Versão extraída do título (o Windows Update não expõe a versão como campo).</summary>
+    /// <summary>Só pode ser instalado automaticamente quando há pacote executável.</summary>
+    public bool IsManualOnly => PackageKind == DriverPackageKind.LinkOnly;
+
+    /// <summary>Versão exibida: a informada pelo provedor ou extraída do título.</summary>
     public string VersionText
     {
         get
         {
+            if (!string.IsNullOrWhiteSpace(Version))
+            {
+                return Version;
+            }
+
             var match = VersionRegex.Match(Title);
             return match.Success ? match.Groups[1].Value : "—";
         }
     }
+
+    public string InstalledVersionText => string.IsNullOrWhiteSpace(InstalledVersion) ? "—" : InstalledVersion;
 
     public string DriverDateText => DriverDate?.ToString("dd/MM/yyyy") ?? "—";
 
@@ -133,6 +162,14 @@ public sealed class DriverUpdate : ObservableObject
     public string ManufacturerText => string.IsNullOrWhiteSpace(Manufacturer)
         ? (string.IsNullOrWhiteSpace(Provider) ? "—" : Provider)
         : Manufacturer;
+
+    public string SourceText => Source switch
+    {
+        DriverSource.Nvidia => "NVIDIA",
+        DriverSource.Amd => "AMD",
+        DriverSource.Intel => "Intel",
+        _ => "Windows Update"
+    };
 
     public string RebootText => RebootBehavior switch
     {

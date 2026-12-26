@@ -1,12 +1,14 @@
 # Atualizador de Drivers
 
-Aplicativo desktop para Windows que descobre e instala **atualizações de drivers** usando o
-**Windows Update / Microsoft Update** — a fonte oficial da Microsoft, com drivers assinados.
-Interface no estilo do Driver Booster: lista de drivers, status por item, barra de progresso,
-botão **Atualizar tudo** e checkbox para **criar ponto de restauração** antes de instalar.
+Aplicativo desktop para Windows que descobre e instala **atualizações de drivers** a partir de
+múltiplas fontes oficiais: **Windows Update / Microsoft Update** (WUAPI) e os sites de
+**NVIDIA, AMD e Intel**. Interface no estilo do Driver Booster: lista de drivers, status por item,
+barra de progresso, botão **Atualizar tudo** e checkbox para **criar ponto de restauração** antes
+de instalar.
 
-> Não usa banco de drivers próprio nem catálogo pago. Tudo vem do Windows Update Agent (WUAPI),
-> a mesma API que o Windows usa em *Configurações → Windows Update*.
+> Não usa banco de drivers próprio nem catálogo pago. Cada fonte é consultada na origem oficial:
+> a API do Windows Update Agent, a API de consulta do site de drivers da NVIDIA, a página de
+> downloads da Intel e a página de downloads da AMD.
 
 ---
 
@@ -57,8 +59,10 @@ Também é possível abrir `AtualizadorDrivers.sln` no Visual Studio 2022 e roda
 
 1. Abra o app (aceite o UAC).
 2. Clique em **Verificar atualizações** — ele consulta o Microsoft Update e, se indisponível,
-   cai automaticamente para o Windows Update padrão.
-3. Revise a lista. Cada linha mostra classe, fabricante, versão, data, tamanho e se exige reinício.
+   cai automaticamente para o Windows Update padrão. Com **Incluir fabricantes** marcado,
+   consulta também NVIDIA, AMD e Intel em paralelo.
+3. Use o filtro **Fonte** para ver só uma origem. Cada linha mostra fonte, classe, fabricante,
+   versão nova, versão instalada, data, tamanho e se exige reinício.
    Marque/desmarque o que quiser (tudo vem marcado).
 4. Deixe marcado **Criar ponto de restauração antes de instalar** (recomendado) e
    **Backup dos drivers atuais**.
@@ -78,8 +82,10 @@ Também é possível abrir `AtualizadorDrivers.sln` no Visual Studio 2022 e roda
   Se o ponto falhar, o app **pergunta** antes de continuar.
 - **Backup de drivers**: `pnputil /export-driver *` para
   `%ProgramData%\AtualizadorDrivers\Backups\drivers-AAAAMMDD-HHMMSS`.
-- **Drivers assinados**: só entram pacotes publicados no Windows Update, que já passaram pela
-  validação de assinatura da Microsoft.
+- **Drivers assinados**: pacotes do Windows Update já passaram pela validação da Microsoft.
+  Instaladores de fabricante passam por **duas travas** antes de executar: o host da URL precisa
+  estar na allowlist (`download.nvidia.com`, `downloadmirror.intel.com`, `drivers.amd.com`,
+  `www.amd.com`) e a assinatura **Authenticode** do `.exe` precisa ser válida.
 - **Um driver por vez**: download e instalação são sequenciais, então uma falha não derruba o lote.
 - **Log**: `%ProgramData%\AtualizadorDrivers\logs\atualizador-AAAAMMDD.log`.
 
@@ -100,15 +106,27 @@ src/AtualizadorDrivers/
   Themes/Styles.xaml               tema escuro (cores, botões, grid, abas)
   Models/
     DriverUpdate.cs                atualização de driver + estado/progresso
+    DriverSource.cs                enum de origem e tipo de pacote
     InstalledDriver.cs             driver já instalado (inventário)
   Services/
     WindowsUpdateService.cs        WUAPI: busca, download, instalação
+    DriverInstallService.cs        roteia download/instalação por tipo de pacote
+    VendorInstallerService.cs      baixa .exe oficial, valida assinatura, instala em silêncio
+    GpuDetectionService.cs         detecta GPU e fabricante (WMI + Vendor ID PCI)
+    Http.cs                        cliente HTTP (metadados 20s / download sem timeout)
     RestorePointService.cs         ponto de restauração (srclient.dll)
     DriverBackupService.cs         exportação via pnputil
     DriverInventoryService.cs      inventário via WMI
     LogService.cs                  log em memória + arquivo
     ProcessRunner.cs               execução de pnputil/powershell
     ElevationHelper.cs             checagem de admin e resumo da máquina
+    Providers/
+      IDriverProvider.cs           contrato de fonte de drivers
+      ProviderRegistry.cs          executa provedores em paralelo e agrega
+      WindowsUpdateProvider.cs     provedor WUAPI
+      NvidiaProvider.cs            API oficial de drivers da NVIDIA
+      AmdProvider.cs               página oficial da AMD (com fallback manual)
+      IntelProvider.cs             página oficial de download da Intel
   ViewModels/
     MainViewModel.cs               orquestra varredura, atualização, backup
     RelayCommand.cs                comandos sync/async
@@ -120,9 +138,14 @@ src/AtualizadorDrivers/
 
 ## 6. Limites conhecidos
 
-- **Fonte única**: apenas Windows Update / Microsoft Update. Drivers que o fabricante publica
-  só no site próprio (ex.: painel NVIDIA, AMD Adrenalin) **não** aparecem aqui. A arquitetura
-  permite adicionar outros provedores em `Services/` implementando a mesma interface de busca.
+- **Cobertura por fabricante**: o provedor NVIDIA usa a API oficial de consulta do site de
+  drivers e compara a versão instalada com a publicada. O provedor Intel lê a página oficial de
+  download de gráficos (Arc / Iris Xe). O provedor AMD depende de `amd.com`, que não publica API
+  estável: quando a página não responde ou muda de formato, o app **não inventa dados** e oferece
+  apenas o link oficial (`DriverPackageKind.LinkOnly`), que é aberto no navegador.
+- **Instaladores de fabricante** rodam em modo silencioso com os argumentos documentados
+  (`-s -clean -noreboot -noeula` na NVIDIA, `-s -overwrite` na Intel, `-INSTALL -SILENT` na AMD).
+  Se o fabricante mudar esses argumentos, a instalação falha com o código de saída no log.
 - **Microsoft Update** pode responder `0x8024802A` quando o serviço MU não está registrado na
   máquina; nesse caso o app usa o Windows Update padrão e registra o aviso no log.
 - **Cancelamento** só acontece entre um driver e outro: as chamadas do WUAPI são síncronas e não
