@@ -1,14 +1,26 @@
-# Atualizador de Drivers
+<p align="center">
+  <img src="src/logo.png" alt="Logo do Atualizador de Drivers" width="180">
+</p>
+
+<h1 align="center">Atualizador de Drivers</h1>
+
+<p align="center">
+  <b>Windows Update &middot; NVIDIA &middot; AMD &middot; Intel &middot; Intel Wi-Fi/Bluetooth</b><br>
+  <sub>WPF &middot; .NET 8 &middot; Windows 10/11 x64</sub>
+</p>
+
+---
 
 Aplicativo desktop para Windows que descobre e instala **atualizações de drivers** a partir de
 múltiplas fontes oficiais: **Windows Update / Microsoft Update** (WUAPI) e os sites de
-**NVIDIA, AMD e Intel**. Interface no estilo do Driver Booster: lista de drivers, status por item,
-barra de progresso, botão **Atualizar tudo** e checkbox para **criar ponto de restauração** antes
-de instalar.
+**NVIDIA, AMD, Intel e Intel Wi-Fi/Bluetooth**. Interface no estilo do Driver Booster: lista de
+drivers, status por item, barra de progresso, botão **Atualizar tudo** e checkbox para
+**criar ponto de restauração** antes de instalar.
 
 > Não usa banco de drivers próprio nem catálogo pago. Cada fonte é consultada na origem oficial:
 > a API do Windows Update Agent, a API de consulta do site de drivers da NVIDIA, a página de
-> downloads da Intel e a página de downloads da AMD.
+> downloads da Intel (gráficos) e as páginas de download de Wi-Fi e Bluetooth da Intel, além da
+> página de downloads da AMD.
 
 ---
 
@@ -60,7 +72,7 @@ Também é possível abrir `AtualizadorDrivers.sln` no Visual Studio 2022 e roda
 1. Abra o app (aceite o UAC).
 2. Clique em **Verificar atualizações** — ele consulta o Microsoft Update e, se indisponível,
    cai automaticamente para o Windows Update padrão. Com **Incluir fabricantes** marcado,
-   consulta também NVIDIA, AMD e Intel em paralelo.
+   consulta também NVIDIA, AMD, Intel e Intel Wi-Fi/Bluetooth em paralelo.
 3. Use o filtro **Fonte** para ver só uma origem. Cada linha mostra fonte, classe, fabricante,
    versão nova, versão instalada, data, tamanho e se exige reinício.
    Marque/desmarque o que quiser (tudo vem marcado).
@@ -101,6 +113,7 @@ AtualizadorDrivers.sln
 build.ps1 / run.ps1
 src/AtualizadorDrivers/
   app.manifest                     elevação (requireAdministrator) + DPI
+  logo.ico                         ícone do .exe e da janela (gerado a partir de src/logo.png)
   App.xaml(.cs)                    inicialização e tratamento global de erros
   MainWindow.xaml(.cs)             janela: lista, progresso, log, abas
   Themes/Styles.xaml               tema escuro (cores, botões, grid, abas)
@@ -113,6 +126,7 @@ src/AtualizadorDrivers/
     DriverInstallService.cs        roteia download/instalação por tipo de pacote
     VendorInstallerService.cs      baixa .exe oficial, valida assinatura, instala em silêncio
     GpuDetectionService.cs         detecta GPU e fabricante (WMI + Vendor ID PCI)
+    WirelessDetectionService.cs    detecta adaptadores Intel Wi-Fi/Bluetooth (WMI + Vendor ID)
     Http.cs                        cliente HTTP (metadados 20s / download sem timeout)
     RestorePointService.cs         ponto de restauração (srclient.dll)
     DriverBackupService.cs         exportação via pnputil
@@ -126,7 +140,8 @@ src/AtualizadorDrivers/
       WindowsUpdateProvider.cs     provedor WUAPI
       NvidiaProvider.cs            API oficial de drivers da NVIDIA
       AmdProvider.cs               página oficial da AMD (com fallback manual)
-      IntelProvider.cs             página oficial de download da Intel
+      IntelProvider.cs             página oficial de download da Intel (gráficos)
+      IntelWirelessProvider.cs     páginas oficiais Intel de Wi-Fi e Bluetooth
   ViewModels/
     MainViewModel.cs               orquestra varredura, atualização, backup
     RelayCommand.cs                comandos sync/async
@@ -140,11 +155,17 @@ src/AtualizadorDrivers/
 
 - **Cobertura por fabricante**: o provedor NVIDIA usa a API oficial de consulta do site de
   drivers e compara a versão instalada com a publicada. O provedor Intel lê a página oficial de
-  download de gráficos (Arc / Iris Xe). O provedor AMD depende de `amd.com`, que não publica API
-  estável: quando a página não responde ou muda de formato, o app **não inventa dados** e oferece
-  apenas o link oficial (`DriverPackageKind.LinkOnly`), que é aberto no navegador.
+  download de gráficos (Arc / Iris Xe). O provedor **Intel Wi-Fi/Bluetooth** detecta os
+  adaptadores Intel sem fio (Vendor ID `8086` em PCI e `8087` em USB) e lê as páginas oficiais
+  de Wi-Fi (ID 19351) e Bluetooth (ID 18649) do Centro de Download da Intel. O provedor AMD
+  depende de `amd.com`, que não publica API estável: quando a página não responde ou muda de
+  formato, o app **não inventa dados** e oferece apenas o link oficial
+  (`DriverPackageKind.LinkOnly`), que é aberto no navegador.
+- **Versão de Wi-Fi/Bluetooth**: a versão do pacote (ex.: `24.90.0`) é comparada com os mesmos
+  componentes da versão instalada (ex.: `24.90.0.3`); o quarto componente é ignorado.
 - **Instaladores de fabricante** rodam em modo silencioso com os argumentos documentados
-  (`-s -clean -noreboot -noeula` na NVIDIA, `-s -overwrite` na Intel, `-INSTALL -SILENT` na AMD).
+  (`-s -clean -noreboot -noeula` na NVIDIA, `-s -overwrite` nos gráficos Intel, `-s` em
+  Wi-Fi/Bluetooth, `-INSTALL -SILENT` na AMD).
   Se o fabricante mudar esses argumentos, a instalação falha com o código de saída no log.
 - **Microsoft Update** pode responder `0x8024802A` quando o serviço MU não está registrado na
   máquina; nesse caso o app usa o Windows Update padrão e registra o aviso no log.

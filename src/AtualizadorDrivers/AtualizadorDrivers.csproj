@@ -10,6 +10,7 @@
     <AssemblyName>AtualizadorDrivers</AssemblyName>
     <RootNamespace>AtualizadorDrivers</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>logo.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
     <NeutralLanguage>pt-BR</NeutralLanguage>
@@ -22,5 +23,9 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="logo.ico" />
+  </ItemGroup>
 
 </Project>

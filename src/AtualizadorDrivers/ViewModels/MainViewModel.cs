@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly DriverBackupService _backup = new();
     private readonly DriverInventoryService _inventory = new();
     private readonly GpuDetectionService _gpuDetection = new();
+    private readonly WirelessDetectionService _wirelessDetection = new();
     private readonly DriverInstallService _install;
     private readonly ProviderRegistry _providers;
     private readonly LogService _log = LogService.Instance;
@@ -56,7 +57,8 @@ public sealed class MainViewModel : ObservableObject
             new WindowsUpdateProvider(_windowsUpdate),
             new NvidiaProvider(_gpuDetection),
             new AmdProvider(_gpuDetection),
-            new IntelProvider(_gpuDetection));
+            new IntelProvider(_gpuDetection),
+            new IntelWirelessProvider(_wirelessDetection));
 
         SourceOptions = new[]
         {
@@ -64,7 +66,8 @@ public sealed class MainViewModel : ObservableObject
             "Windows Update",
             "NVIDIA",
             "AMD",
-            "Intel"
+            "Intel",
+            "Intel Wi-Fi/Bluetooth"
         };
 
         Updates.CollectionChanged += (_, _) =>
@@ -254,7 +257,7 @@ public sealed class MainViewModel : ObservableObject
         RebootRequired = false;
         ProgressValue = 0;
         StatusText = IncludeVendorProviders
-            ? "Consultando Windows Update, NVIDIA, AMD e Intel..."
+            ? "Consultando Windows Update, NVIDIA, AMD, Intel e Intel Wi-Fi/Bluetooth..."
             : "Consultando o Windows Update por drivers...";
         _log.Info($"Iniciando varredura de drivers (fabricantes: {(IncludeVendorProviders ? "sim" : "não")}).");
 

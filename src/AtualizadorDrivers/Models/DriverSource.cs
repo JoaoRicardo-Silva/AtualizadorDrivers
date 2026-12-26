@@ -6,7 +6,8 @@ public enum DriverSource
     WindowsUpdate,
     Nvidia,
     Amd,
-    Intel
+    Intel,
+    IntelWireless
 }
 
 /// <summary>

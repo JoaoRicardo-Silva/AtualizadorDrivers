@@ -168,6 +168,7 @@ public sealed class DriverUpdate : ObservableObject
         DriverSource.Nvidia => "NVIDIA",
         DriverSource.Amd => "AMD",
         DriverSource.Intel => "Intel",
+        DriverSource.IntelWireless => "Intel Wi-Fi/Bluetooth",
         _ => "Windows Update"
     };
 
