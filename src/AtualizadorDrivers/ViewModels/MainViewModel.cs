@@ -31,6 +31,7 @@ public sealed class MainViewModel : ObservableObject
     private double _progressValue;
     private bool _createRestorePoint = true;
     private bool _backupDrivers = true;
+    private bool _autoReboot;
     private bool _includeVendorProviders = true;
     private string _driverFilter = string.Empty;
     private string _sourceFilter = AllSources;
@@ -40,6 +41,9 @@ public sealed class MainViewModel : ObservableObject
     private string _inventorySummary = "Ainda não carregado.";
 
     public const string AllSources = "Todas as fontes";
+
+    /// <summary>Contagem regressiva antes do reinício automático (cancelável com "shutdown /a").</summary>
+    public const int RebootDelaySeconds = 60;
 
     public MainViewModel()
     {
@@ -159,6 +163,16 @@ public sealed class MainViewModel : ObservableObject
     {
         get => _backupDrivers;
         set => SetProperty(ref _backupDrivers, value);
+    }
+
+    /// <summary>
+    /// Reinicia o computador automaticamente quando alguma atualização instalada exigir
+    /// reinício, em vez de perguntar ao final.
+    /// </summary>
+    public bool AutoReboot
+    {
+        get => _autoReboot;
+        set => SetProperty(ref _autoReboot, value);
     }
 
     /// <summary>Consulta também os sites oficiais de NVIDIA, AMD e Intel.</summary>
@@ -491,23 +505,40 @@ public sealed class MainViewModel : ObservableObject
             StatusText = failures == 0
                 ? $"Concluído: {ok} driver(s) atualizado(s)." +
                   (skipped > 0 ? $" {skipped} exigem download manual." : string.Empty) +
-                  (RebootRequired ? " Reinicie o computador." : string.Empty)
+                  (RebootRequired
+                      ? (AutoReboot ? " O computador será reiniciado." : " Reinicie o computador.")
+                      : string.Empty)
                 : $"Concluído com falhas: {ok} sucesso(s), {failures} falha(s), {skipped} manual(is).";
             _log.Info(StatusText);
 
             if (RebootRequired)
             {
-                var answer = MessageBox.Show(
-                    "Algumas atualizações exigem reiniciar o computador para concluir.\n\nDeseja reiniciar agora?",
-                    "Atualizador de Drivers", MessageBoxButton.YesNo, MessageBoxImage.Question);
-                if (answer == MessageBoxResult.Yes)
+                if (AutoReboot)
                 {
-                    _log.Info("Reiniciando o computador a pedido do usuário.");
-                    Process.Start(new ProcessStartInfo("shutdown", "/r /t 15 /c \"Reinício solicitado pelo Atualizador de Drivers\"")
+                    _log.Info($"Reiniciando o computador automaticamente em {RebootDelaySeconds} segundos " +
+                              "(opção \"Reiniciar automaticamente\" marcada). Para cancelar: shutdown /a");
+                    StatusText = $"Reiniciando o computador em {RebootDelaySeconds} segundos...";
+                    Process.Start(new ProcessStartInfo("shutdown",
+                        $"/r /t {RebootDelaySeconds} /c \"Reinício automático solicitado pelo Atualizador de Drivers\"")
                     {
                         UseShellExecute = false,
                         CreateNoWindow = true
                     });
+                }
+                else
+                {
+                    var answer = MessageBox.Show(
+                        "Algumas atualizações exigem reiniciar o computador para concluir.\n\nDeseja reiniciar agora?",
+                        "Atualizador de Drivers", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    if (answer == MessageBoxResult.Yes)
+                    {
+                        _log.Info("Reiniciando o computador a pedido do usuário.");
+                        Process.Start(new ProcessStartInfo("shutdown", "/r /t 15 /c \"Reinício solicitado pelo Atualizador de Drivers\"")
+                        {
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                    }
                 }
             }
         }

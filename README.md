@@ -9,6 +9,10 @@
   <sub>WPF &middot; .NET 8 &middot; Windows 10/11 x64</sub>
 </p>
 
+<p align="center">
+  <a href="README.md">Português (BR)</a> &middot; <a href="README.en.md">English</a>
+</p>
+
 ---
 
 Aplicativo desktop para Windows que descobre e instala **atualizações de drivers** a partir de
@@ -79,7 +83,9 @@ Também é possível abrir `AtualizadorDrivers.sln` no Visual Studio 2022 e roda
 4. Deixe marcado **Criar ponto de restauração antes de instalar** (recomendado) e
    **Backup dos drivers atuais**.
 5. Clique em **Atualizar tudo** (ou **Atualizar selecionados**). O progresso aparece por item.
-6. Se algum driver exigir reinício, o app pergunta se quer reiniciar agora.
+6. Se algum driver exigir reinício, o app pergunta se quer reiniciar agora. Com
+   **Reiniciar o computador automaticamente ao concluir** marcado, ele reinicia sozinho após
+   60 segundos em vez de perguntar (cancele com `shutdown /a`).
 7. A aba **Drivers instalados** lista todos os drivers do PC (WMI `Win32_PnPSignedDriver`),
    com busca por nome, classe, versão, INF ou fabricante.
 
@@ -99,6 +105,9 @@ Também é possível abrir `AtualizadorDrivers.sln` no Visual Studio 2022 e roda
   estar na allowlist (`download.nvidia.com`, `downloadmirror.intel.com`, `drivers.amd.com`,
   `www.amd.com`) e a assinatura **Authenticode** do `.exe` precisa ser válida.
 - **Um driver por vez**: download e instalação são sequenciais, então uma falha não derruba o lote.
+- **Reinício automático**: só acontece quando algum driver instalado informou que exige reinício e
+  o checkbox está marcado. Usa `shutdown /r /t 60`, então o usuário ainda pode cancelar com
+  `shutdown /a` durante a contagem.
 - **Log**: `%ProgramData%\AtualizadorDrivers\logs\atualizador-AAAAMMDD.log`.
 
 Para reverter um driver problemático: *Gerenciador de Dispositivos → propriedades do dispositivo →

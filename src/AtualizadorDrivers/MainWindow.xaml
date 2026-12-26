@@ -61,6 +61,10 @@
         <!-- ================= Barra de ações ================= -->
         <Border Grid.Row="1" Padding="22,14" Background="Transparent">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -69,25 +73,28 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="0" Content="Verificar atualizações" Style="{StaticResource SecondaryButton}"
+                <Button Grid.Row="0" Grid.Column="0" Content="Verificar atualizações" Style="{StaticResource SecondaryButton}"
                         Command="{Binding ScanCommand}" />
-                <Button Grid.Column="1" Content="Atualizar tudo" Style="{StaticResource PrimaryButton}"
+                <Button Grid.Row="0" Grid.Column="1" Content="Atualizar tudo" Style="{StaticResource PrimaryButton}"
                         Command="{Binding UpdateAllCommand}" Margin="10,0,0,0" MinWidth="150" />
-                <Button Grid.Column="2" Content="Atualizar selecionados" Style="{StaticResource SecondaryButton}"
+                <Button Grid.Row="0" Grid.Column="2" Content="Atualizar selecionados" Style="{StaticResource SecondaryButton}"
                         Command="{Binding UpdateSelectedCommand}" Margin="10,0,0,0" />
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
-                            HorizontalAlignment="Right" Margin="16,0,16,0">
+                <Button Grid.Row="0" Grid.Column="4" Content="Cancelar" Style="{StaticResource SecondaryButton}"
+                        Command="{Binding CancelCommand}"
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Orientation="Horizontal"
+                            Margin="0,12,0,0" VerticalAlignment="Center">
                     <CheckBox Style="{StaticResource ModernCheckBox}"
                               Content="Criar ponto de restauração antes de instalar"
                               IsChecked="{Binding CreateRestorePoint}" VerticalAlignment="Center" />
                     <CheckBox Style="{StaticResource ModernCheckBox}" Content="Backup dos drivers atuais"
                               IsChecked="{Binding BackupDrivers}" Margin="20,0,0,0" VerticalAlignment="Center" />
+                    <CheckBox Style="{StaticResource ModernCheckBox}"
+                              Content="Reiniciar o computador automaticamente ao concluir"
+                              IsChecked="{Binding AutoReboot}" Margin="20,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
-
-                <Button Grid.Column="4" Content="Cancelar" Style="{StaticResource SecondaryButton}"
-                        Command="{Binding CancelCommand}"
-                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
             </Grid>
         </Border>
 
