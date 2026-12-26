@@ -33,65 +33,36 @@ installing.
 | Item | Version |
 |---|---|
 | Windows | 10 or 11 (x64) |
-| .NET | SDK 8.0 (to build) · `Microsoft.WindowsDesktop.App 8.x` runtime (to run) |
+| .NET | none — the release `.exe` is self-contained |
 | Permission | Administrator (the app requests elevation through UAC) |
 | Services | `Windows Update` (`wuauserv`) running · `System Restore` for the restore point |
 
-Install the SDK if you do not have it yet:
-
-```powershell
-winget install Microsoft.DotNet.SDK.8
-```
-
 ---
 
-## 2. Build and run
+## 2. How to use
 
-```powershell
-# in the project folder
-.\build.ps1          # builds in Release
-.\run.ps1            # builds (if needed) and opens with UAC
-```
-
-Or directly with dotnet:
-
-```powershell
-dotnet build AtualizadorDrivers.sln -c Release
-.\src\AtualizadorDrivers\bin\Release\net8.0-windows\AtualizadorDrivers.exe
-```
-
-Produce a **single .exe** that runs without .NET installed (to take to another PC):
-
-```powershell
-.\build.ps1 -SelfContained
-# output: .\publish\AtualizadorDrivers.exe
-```
-
-You can also open `AtualizadorDrivers.sln` in Visual Studio 2022 and run it with F5.
-
----
-
-## 3. How to use
-
-1. Open the app (accept the UAC prompt).
-2. Click **Check for updates** — it queries Microsoft Update and, if unavailable, falls back
+1. Download `AtualizadorDrivers.exe` from the **Releases** page:
+   <https://github.com/JoaoRicardo-Silva/AtualizadorDrivers/releases/latest>. It is a single
+   self-contained executable: no .NET install and no source checkout required.
+2. Open the app (accept the UAC prompt).
+3. Click **Check for updates** — it queries Microsoft Update and, if unavailable, falls back
    automatically to the standard Windows Update. With **Include vendors** checked, it also
    queries NVIDIA, AMD, Intel and Intel Wi-Fi/Bluetooth in parallel.
-3. Use the **Source** filter to see a single origin. Each row shows source, class, manufacturer,
+4. Use the **Source** filter to see a single origin. Each row shows source, class, manufacturer,
    new version, installed version, date, size and whether a reboot is required.
    Check/uncheck whatever you want (everything starts checked).
-4. Leave **Create a restore point before installing** checked (recommended) and
+5. Leave **Create a restore point before installing** checked (recommended) and
    **Back up current drivers**.
-5. Click **Update all** (or **Update selected**). Progress is shown per item.
-6. If any driver requires a reboot, the app asks whether to restart now. With
+6. Click **Update all** (or **Update selected**). Progress is shown per item.
+7. If any driver requires a reboot, the app asks whether to restart now. With
    **Restart the computer automatically when finished** checked, it restarts on its own after a
    60-second countdown instead of asking (cancel with `shutdown /a`).
-7. The **Installed drivers** tab lists every driver on the PC (WMI `Win32_PnPSignedDriver`),
+8. The **Installed drivers** tab lists every driver on the PC (WMI `Win32_PnPSignedDriver`),
    with search by name, class, version, INF or manufacturer.
 
 ---
 
-## 4. Safety
+## 3. Safety
 
 - **Restore point**: created through `SRSetRestorePointW` (`srclient.dll`) with the
   `DEVICE_DRIVER_INSTALL` type. The app enables System Protection on the Windows drive when it is
@@ -121,7 +92,7 @@ Driver*, or *System Restore* using the point the app created.
 
 ---
 
-## 5. Structure
+## 4. Structure
 
 ```
 AtualizadorDrivers.sln
@@ -166,7 +137,7 @@ src/AtualizadorDrivers/
 
 ---
 
-## 6. Known limits
+## 5. Known limits
 
 - **Vendor coverage**: the NVIDIA provider uses the official driver site lookup API and compares
   the installed version with the published one. The Intel provider reads the official graphics
@@ -193,7 +164,7 @@ src/AtualizadorDrivers/
 
 ---
 
-## 7. Common issues
+## 6. Common issues
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
