@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>AtualizadorDrivers</AssemblyName>
+    <RootNamespace>AtualizadorDrivers</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
+    <NeutralLanguage>pt-BR</NeutralLanguage>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>Atualizador de Drivers</Product>
+    <Description>Verifica e instala atualizações de drivers pelo Windows Update (fonte oficial Microsoft).</Description>
+    <Company>Atualizador de Drivers</Company>
+    <Copyright>Uso livre (MIT)</Copyright>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+</Project>
